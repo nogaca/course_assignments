@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Protein Sequence Analyzer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span>Protein Sequence Analyzer</span>
+    </a>
+    <span class="topbar-label">DAY 06 / BIOINFORMATICS</span>
+  </header>
+
+  <main class="page">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">FASTA / LENGTH</p>
+      <div class="title-row">
+        <h1 id="page-title">Protein Sequence Analyzer</h1>
+        <button class="info-button" id="info-button" type="button" aria-label="About this analyzer" title="About this analyzer">i</button>
+      </div>
+      <p class="intro-note">Sequence length and theoretical molecular weight.</p>
+      <div class="sequence-decoration" aria-hidden="true">
+        <span>MKW</span><span>VTF</span><span>ISL</span><span>LFL</span><span>FSS</span>
+      </div>
+    </section>
+
+    <section class="workspace" aria-label="Sequence input">
+      <form method="post" enctype="multipart/form-data">
+        <fieldset class="mode-fieldset">
+          <legend>Sequence source</legend>
+          <div class="mode-switch">
+            <label>
+              <input type="radio" name="input_mode" value="paste" checked>
+              <span>Paste FASTA</span>
+            </label>
+            <label>
+              <input type="radio" name="input_mode" value="upload">
+              <span>Upload file</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="input-panel" id="paste-panel">
+          <label for="fasta-text">FASTA sequence</label>
+          <textarea id="fasta-text" name="fasta_text" rows="8" placeholder=">protein_name&#10;MKWVTFISLLFLFSSAYS&#10;>another_protein&#10;MKTIIALSYIFCLVFA"></textarea>
+        </div>
+
+        <div class="input-panel" id="file-panel" hidden>
+          <label for="fasta-file">Choose a FASTA file</label>
+          <div class="file-picker">
+            <input id="fasta-file" name="fasta_file" type="file" accept=".fasta,.fa,.fas,.txt">
+            <span class="file-note" id="file-note">No file selected</span>
+          </div>
+        </div>
+
+        <button class="analyze-button" type="submit">
+          <span>Analyze sequences</span>
+          <span class="button-arrow" aria-hidden="true">&#8594;</span>
+        </button>
+      </form>
+    </section>
+
+    {% if error %}
+    <p class="message error-message" role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if results is not none %}
+    <section class="results" aria-labelledby="results-title">
+      <div class="results-heading">
+        <div>
+          <p class="eyebrow">ANALYSIS</p>
+          <h2 id="results-title">Protein analysis</h2>
+        </div>
+        <span class="result-count">{{ results|length }} proteins</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Protein name</th>
+              <th scope="col">Length (amino acids)</th>
+              <th scope="col">Molecular weight (kDa)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for protein in results %}
+            <tr>
+              <td>{{ protein.name }}</td>
+              <td class="length-cell">{{ protein.length }}</td>
+              <td class="molecular-weight-cell">{{ "%.2f"|format(protein.molecular_weight_kda) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form class="export-form" method="post" action="{{ url_for('download_excel') }}">
+        <input type="hidden" name="results_json" value="{{ results|tojson|forceescape }}">
+        <button class="download-button" type="submit">
+          <span aria-hidden="true">&#8595;</span>
+          <span>Download Excel</span>
+        </button>
+      </form>
+    </section>
+    {% endif %}
+  </main>
+
+  <dialog class="info-dialog" id="info-dialog" aria-labelledby="info-title">
+    <div class="dialog-heading">
+      <div>
+        <p class="eyebrow">ABOUT THIS TOOL</p>
+        <h2 id="info-title">Protein Sequence Analyzer</h2>
+      </div>
+      <button class="dialog-close" id="close-info" type="button" aria-label="Close information">&#215;</button>
+    </div>
+    <div class="dialog-content">
+      <h3>What it does</h3>
+      <p>Analyzes one or more protein sequences and reports each sequence's length and theoretical molecular weight.</p>
+
+      <h3>Accepted FASTA format</h3>
+      <p>Paste FASTA text or upload a UTF-8 text file. Each sequence starts with a line beginning with <code>&gt;</code> and a protein name. Standard one-letter amino acid symbols can follow on one or more lines, and multiple records are supported. Unsupported symbols are rejected.</p>
+
+      <h3>How values are calculated</h3>
+      <p>Length is the number of amino acid characters after sequence lines are joined. Biopython calculates theoretical molecular weight from the sequence; the result is converted from daltons to kDa and rounded to two decimal places.</p>
+      <p class="dialog-note">The molecular weight does not account for post-translational modifications or bound ligands.</p>
+    </div>
+  </dialog>
+
+  <script>
+    const modeInputs = document.querySelectorAll('input[name="input_mode"]');
+    const pastePanel = document.getElementById("paste-panel");
+    const filePanel = document.getElementById("file-panel");
+    const fileInput = document.getElementById("fasta-file");
+    const fileNote = document.getElementById("file-note");
+    const infoDialog = document.getElementById("info-dialog");
+
+    // Show only the input panel selected by the user.
+    function updateInputMode() {
+      const uploadSelected = document.querySelector('input[name="input_mode"]:checked').value === "upload";
+      pastePanel.hidden = uploadSelected;
+      filePanel.hidden = !uploadSelected;
+      document.getElementById("fasta-text").disabled = uploadSelected;
+      fileInput.disabled = !uploadSelected;
+    }
+
+    modeInputs.forEach((input) => input.addEventListener("change", updateInputMode));
+    fileInput.addEventListener("change", () => {
+      fileNote.textContent = fileInput.files.length ? fileInput.files[0].name : "No file selected";
+    });
+
+    document.getElementById("info-button").addEventListener("click", () => infoDialog.showModal());
+    document.getElementById("close-info").addEventListener("click", () => infoDialog.close());
+    infoDialog.addEventListener("click", (event) => {
+      if (event.target === infoDialog) infoDialog.close();
+    });
+  </script>
+</body>
+</html>
