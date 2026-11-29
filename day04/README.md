@@ -29,6 +29,7 @@ I copied the project into the day04 folder and used AI in VS Code to turn it int
    http://127.0.0.1:5000/
 
 ## How to use the application
+**Note for Windows users:** If the `python3` command does not work, use `python` instead in all the commands below, including those for running the automated tests.
 
 The application allows users to analyze protein sequences in two ways:
 
